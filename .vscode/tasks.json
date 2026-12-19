@@ -1,0 +1,7 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "Timeline Studio: Start", "type": "npm", "script": "dev", "problemMatcher": [] },
+    { "label": "Timeline Studio: Build", "type": "npm", "script": "build", "group": { "kind": "build", "isDefault": true }, "problemMatcher": "$tsc" }
+  ]
+}

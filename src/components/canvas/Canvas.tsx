@@ -1,0 +1,151 @@
+import { useEffect, useRef, useState } from 'react'
+import type { PointerEvent } from 'react'
+import { CalendarPlus, Crosshair, Expand, Hand, LayoutGrid, Maximize, Minus, MousePointer2, Plus, Route, Shrink } from 'lucide-react'
+import type { TimelineLayout } from '../../engine/layout/timeline'
+import { TimelineSvg } from '../../engine/renderers/TimelineSvg'
+import { MilestoneCards } from '../../features/events/MilestoneCards'
+import { useLanguage } from '../../locales/studio'
+import type { AnnualDate, DetailCardPlacement, Selection, TimelineEvent, TimelineProject } from '../../types/timeline'
+import { numeral, timelineYearSpan, yearCalendar } from '../../utils/dates'
+import { Button, IconButton } from '../ui/controls'
+
+interface Props {
+  project: TimelineProject
+  layout: TimelineLayout
+  selection: Selection
+  preview: boolean
+  cards: boolean
+  onToggleCards: () => void
+  onAddCard: () => void
+  onAddYear: () => void
+  revealedYear: AnnualDate | null
+  onAddForYear: (annual: AnnualDate) => void
+  onEditCard: (event: TimelineEvent) => void
+  onDetailCardPlacement: (id: string, placement: DetailCardPlacement) => void
+  onSelect: (id: string) => void
+  onTitle: () => void
+  onNotice: (text: string) => void
+}
+
+export function Canvas({ project, layout, selection, preview, cards, onToggleCards, onAddCard, onAddYear, revealedYear, onAddForYear, onEditCard, onDetailCardPlacement, onSelect, onTitle, onNotice }: Props) {
+  const { language, t } = useLanguage()
+  const pane = useRef<HTMLElement>(null)
+  const viewport = useRef<HTMLDivElement>(null)
+  const paper = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ pointer: number; x: number; y: number; scrollX: number; scrollY: number } | null>(null)
+  const [dimensions, setDimensions] = useState({ width: 0, height: 0 })
+  const [zoom, setZoom] = useState<number | null>(null)
+  const [hand, setHand] = useState(false)
+  const [moving, setMoving] = useState(false)
+  const [fullscreen, setFullscreen] = useState(false)
+  const annualCalendar = yearCalendar(project.settings)
+  const yearControls = !preview && !cards && !layout.growth && project.settings.grouping === 'annual'
+  const { first, last } = timelineYearSpan(project.settings, annualCalendar)
+  const firstYear = Math.max(1, first)
+  const lastYear = Math.min(annualCalendar === 'persian' ? 9377 : 9999, last)
+  useEffect(() => {
+    if (!revealedYear) return
+    const frame = requestAnimationFrame(() => {
+      const target = pane.current?.querySelector<HTMLButtonElement>(`[data-add-card-year="${revealedYear.year}"]`)
+      target?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      target?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [revealedYear])
+  useEffect(() => {
+    const element = viewport.current
+    if (!element) return
+    const observer = new ResizeObserver(([entry]) => setDimensions({ width: entry.contentRect.width, height: entry.contentRect.height }))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  useEffect(() => {
+    const change = () => setFullscreen(document.fullscreenElement === pane.current)
+    document.addEventListener('fullscreenchange', change)
+    return () => document.removeEventListener('fullscreenchange', change)
+  }, [])
+  useEffect(() => {
+    const element = paper.current
+    if (!element || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let active = true
+    let revert: (() => void) | undefined
+    void import('gsap').then(({ gsap }) => {
+      if (!active) return
+      const entrance = gsap.from(element, { opacity: 0, y: 7, duration: 0.26, ease: 'power2.out', clearProps: 'opacity,transform' })
+      revert = () => { entrance.revert() }
+    }).catch(() => { /* Keep the canvas visible if motion cannot load. */ })
+    return () => { active = false; revert?.() }
+  }, [project.id])
+
+  const padding = dimensions.width > 600 ? 33 : dimensions.width > 400 ? 23 : 12
+  const fit = dimensions.width ? Math.max(.02, Math.min(1, (dimensions.width - padding * 2) / layout.width, (dimensions.height - padding * 2) / layout.height)) : .65
+  const scale = zoom ?? fit
+  const stageWidth = Math.max(dimensions.width, layout.width * scale + padding * 2)
+  const stageHeight = Math.max(dimensions.height, layout.height * scale + padding * 2)
+  const begin = (event: PointerEvent<HTMLDivElement>) => {
+    if (!(event.button === 1 || (hand && event.button === 0))) return
+    event.preventDefault()
+    const element = event.currentTarget
+    element.setPointerCapture(event.pointerId)
+    drag.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, scrollX: element.scrollLeft, scrollY: element.scrollTop }
+    setMoving(true)
+  }
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    const state = drag.current
+    if (!state || state.pointer !== event.pointerId) return
+    event.currentTarget.scrollTo(state.scrollX - event.clientX + state.x, state.scrollY - event.clientY + state.y)
+  }
+  const end = () => { drag.current = null; setMoving(false) }
+  const changeZoom = (direction: 1 | -1) => setZoom(Math.max(.04, Math.min(4, Math.round((scale + direction * .15) * 100) / 100)))
+  const fitView = () => { setZoom(null); viewport.current?.scrollTo(0, 0) }
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement === pane.current) await document.exitFullscreen()
+      else if (pane.current) await pane.current.requestFullscreen()
+    } catch { onNotice(t('Unable to enter fullscreen')) }
+  }
+  const heading = t(preview ? 'Preview' : cards ? 'Milestone cards' : 'Canvas')
+  const viewLabel = t(cards ? 'Timeline canvas' : 'Milestone cards')
+  return <main className="canvas-pane" id="canvas" ref={pane} tabIndex={-1} aria-label={heading}>
+    <header className="canvas-header"><div className="canvas-heading"><span className="canvas-heading-icon">
+      {cards ? <LayoutGrid size={16} aria-hidden="true" /> : <Crosshair size={16} aria-hidden="true" />}</span>
+      <h1>{heading}</h1>{!cards && <><span className="canvas-header-divider" /><span className="canvas-project-name">{project.name}</span></>}</div>
+      <div className="canvas-header-actions">
+        {!preview && <><Button icon={cards ? Route : LayoutGrid} aria-label={viewLabel} title={viewLabel} className="canvas-view-button" onClick={onToggleCards}><span>{viewLabel}</span></Button>
+          {!cards && <Button icon={CalendarPlus} className="canvas-add-year" onClick={() => { setHand(false); onAddYear() }}>{t('Add year')}</Button>}
+          <Button icon={Plus} variant="primary" className="canvas-add-card" onClick={onAddCard}>{t('Add card')}</Button></>}
+        <IconButton icon={fullscreen ? Shrink : Maximize} className="canvas-fullscreen" label={t(fullscreen ? 'Exit fullscreen' : 'Fullscreen')} onClick={toggleFullscreen} />
+      </div>
+    </header>
+    {yearControls && <div className="canvas-year-bar" role="group" aria-label={t('Annual range')}>
+      {Array.from({ length: Math.max(0, lastYear - firstYear + 1) }, (_, index) => {
+        const year = firstYear + index
+        const label = numeral(year, language)
+        return <Button key={year} icon={Plus} className="canvas-year-chip" data-add-card-year={year} title={`${t('Add card')} · ${label}`}
+          aria-label={language === 'fa' ? `افزودن کارت برای سال ${label}` : `Add card for ${label}`} onClick={() => onAddForYear({ year, calendar: annualCalendar })}>{label}</Button>
+      })}
+    </div>}
+    {cards && <MilestoneCards project={project} selected={selection?.type === 'event' ? selection.id : undefined} onEdit={onEditCard} onAdd={onAddCard} />}
+    <div className={`canvas-viewport${cards ? ' is-hidden' : ''}${hand ? ' pan-mode' : ''}${moving ? ' panning' : ''}`} dir="ltr" ref={viewport} onPointerDown={begin}
+      onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
+      <div className="canvas-stage" style={{ width: stageWidth, height: stageHeight }}>
+        <div className="canvas-paper" ref={paper} style={{ width: layout.width * scale, height: layout.height * scale }}>
+          <TimelineSvg project={project} language={language} calculatedLayout={layout} selected={!preview && selection?.type === 'event' ? selection.id : undefined}
+            onSelect={preview || hand ? undefined : (node) => onSelect(node.event.id)} onAddForYear={preview || hand ? undefined : onAddForYear}
+            onDetailCardPlacement={preview || hand ? undefined : onDetailCardPlacement}
+            onTitle={preview || hand ? undefined : onTitle} />
+        </div>
+      </div>
+    </div>
+    {!cards && <footer className="canvas-footer"><span className="canvas-size"><bdi>{numeral(layout.width, language)} × {numeral(layout.height, language)}</bdi> {t('Pixels')}</span>
+      <div className="canvas-controls" role="group" aria-label={t('Canvas controls')}>
+        <IconButton icon={MousePointer2} label={t('Select')} aria-pressed={!hand} onClick={() => setHand(false)} />
+        <IconButton icon={Hand} label={t('Pan')} aria-pressed={hand} onClick={() => setHand(true)} /><span className="tool-divider" />
+        <IconButton icon={Minus} label={t('Zoom out')} disabled={scale <= .04} onClick={() => changeZoom(-1)} />
+        <span className="zoom-number">{numeral(Math.round(scale * 100), language)}%</span>
+        <IconButton icon={Plus} label={t('Zoom in')} disabled={scale >= 4} onClick={() => changeZoom(1)} /><span className="tool-divider" />
+        <IconButton icon={Expand} label={t('Fit to view')} onClick={fitView} />
+      </div><span className="canvas-count">{numeral(layout.nodes.length, language)} {t('Milestones').toLocaleLowerCase(language)}</span>
+    </footer>}
+  </main>
+}
