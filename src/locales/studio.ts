@@ -76,6 +76,8 @@ const fa: Record<string, string> = {
   'Reset icon color': 'بازنشانی رنگ نماد', 'Uploaded icon tint': 'با انتخاب رنگ، نماد بارگذاری‌شده تک‌رنگ می‌شود.',
   'Year by year': 'سال‌به‌سال', 'Month by month': 'ماه‌به‌ماه', 'Go to month': 'رفتن به ماه',
   'Milestone month': 'ماه نقطه عطف', 'Date must be within the selected month.': 'تاریخ شروع باید در بازهٔ ماه انتخاب‌شده باشد.',
+  'Month': 'ماه', 'Add month': 'افزودن ماه', 'Month added': 'ماه به خط زمان اضافه شد', 'Month already exists': 'این ماه از قبل در خط زمان وجود دارد.',
+  'Monthly range': 'ماه‌های خط زمان',
 }
 
 export const LanguageContext = createContext<Language>('fa')

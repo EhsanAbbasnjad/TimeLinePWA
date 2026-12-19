@@ -64,7 +64,7 @@ export function GrowthSvg({ project, layout, details, fontFamily, language, sele
       <text x={start} y={baseline} fontWeight="750" fontSize={headingSize}>{label}</text>
       {subtitle && <text x={finish} y={baseline} fontWeight="520" textAnchor="end" fontSize={detailSize} opacity=".72">{subtitle}</text>}
       {add && <foreignObject data-editor-only="true" x={addX(label, headingSize)} y={baseline - 26} width={addWidth} height="38">
-        <button type="button" className="growth-year-add" data-add-card-year={annual?.year} dir={language === 'fa' ? 'rtl' : 'ltr'} style={{ color: a.text }}
+        <button type="button" className="growth-year-add" data-add-card-year={annual?.year} data-add-card-month={month?.start} dir={language === 'fa' ? 'rtl' : 'ltr'} style={{ color: a.text }}
           aria-label={language === 'fa' ? `${addLabel} برای ${annual ? 'سال ' : ''}${periodName}` : `${addLabel} for ${periodName}`}
           onClick={add}>
           <Plus size={16} aria-hidden="true" />{addLabel}

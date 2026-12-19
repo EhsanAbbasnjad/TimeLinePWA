@@ -3,6 +3,7 @@ import type { PointerEvent } from 'react'
 import { arrayMove } from '@dnd-kit/sortable'
 import { ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, SlidersHorizontal } from 'lucide-react'
 import { Canvas } from '../components/canvas/Canvas'
+import type { RevealedPeriod } from '../components/canvas/Canvas'
 import { Sidebar } from '../components/editor/Sidebar'
 import type { ItemAction, Panel } from '../components/editor/Sidebar'
 import { SettingsFields } from '../components/editor/SettingsFields'
@@ -13,13 +14,14 @@ import { calculateTimeline } from '../engine/layout/timeline'
 import { applyTemplate, newCategory } from '../features/projects/defaults'
 import { useLanguage } from '../locales/studio'
 import { useStudio } from '../store/studio'
-import type { AnnualDate, Selection, TimelineEvent, TimelineProject } from '../types/timeline'
-import { dateParts, yearBounds } from '../utils/dates'
+import type { AnnualDate, Selection, TimelineEvent, TimelineProject, TimelineSettings } from '../types/timeline'
+import { dateParts, yearBounds, yearCalendar } from '../utils/dates'
 import type { DateRange } from '../utils/dates'
 
 type ItemType = 'category' | 'event'
 const MilestoneCardDialog = lazy(() => import('../features/events/MilestoneCardDialog'))
 const AddYearDialog = lazy(() => import('../features/events/AddYearDialog').then(({ AddYearDialog }) => ({ default: AddYearDialog })))
+const AddMonthDialog = lazy(() => import('../features/events/AddMonthDialog'))
 
 function ResizeHandle({ label, value, min, max, sign, onChange }: { label: string; value: number; min: number; max: number; sign: number; onChange: (value: number) => void }) {
   const start = useRef<{ position: number; width: number } | null>(null)
@@ -47,8 +49,8 @@ export function EditorPage({ project, preview, onNotice }: { project: TimelinePr
   const [leftWidth, setLeftWidth] = useState(246)
   const [rightWidth, setRightWidth] = useState(274)
   const [cards, setCards] = useState(false)
-  const [addingYear, setAddingYear] = useState(false)
-  const [revealedYear, setRevealedYear] = useState<AnnualDate | null>(null)
+  const [periodDialog, setPeriodDialog] = useState<'year' | 'month' | null>(null)
+  const [revealedPeriod, setRevealedPeriod] = useState<RevealedPeriod | null>(null)
   const [cardDialog, setCardDialog] = useState<{ event?: TimelineEvent; date?: string; assignedYear?: AnnualDate; assignedMonth?: DateRange } | null>(null)
   const properties = useRef<HTMLElement>(null)
   const update = useStudio((state) => state.update)
@@ -93,9 +95,21 @@ export function EditorPage({ project, preview, onNotice }: { project: TimelinePr
       const grouping = current.template === 'growth' && settings.grouping === 'monthly' ? 'monthly' : 'annual'
       return { ...current, settings: { ...settings, year: Math.max(1, year), start, end, grouping, yearCalendar: annual.calendar } }
     })
-    setAddingYear(false)
-    setRevealedYear(annual)
+    setPeriodDialog(null)
+    setRevealedPeriod({ type: 'year', value: annual })
     onNotice(t('Year added'))
+  }
+  const addMonth = (month: DateRange, calendar: TimelineSettings['calendar']) => {
+    update((current) => {
+      const { settings } = current
+      const start = month.start < settings.start ? month.start : settings.start
+      const end = month.end > settings.end ? month.end : settings.end
+      const [year] = dateParts(start, calendar)
+      return { ...current, settings: { ...settings, year: Math.max(1, year), start, end, calendar, yearCalendar: yearCalendar(settings), grouping: 'monthly' } }
+    })
+    setPeriodDialog(null)
+    setRevealedPeriod({ type: 'month', start: month.start })
+    onNotice(t('Month added'))
   }
   const action = (type: ItemType, id: string, name: ItemAction) => {
     if (name === 'delete') { setConfirm({ type, id }); return }
@@ -144,7 +158,7 @@ export function EditorPage({ project, preview, onNotice }: { project: TimelinePr
       <ResizeHandle label={t('Resize editor')} value={leftWidth} min={195} max={350} sign={language === 'fa' ? -1 : 1} onChange={setLeftWidth} /></>}
     </aside>}
     <Canvas project={project} layout={layout} selection={actualSelection} preview={preview} cards={cards && !preview} onToggleCards={() => setCards(!cards)}
-      revealedYear={revealedYear} onAddYear={() => setAddingYear(true)}
+      revealedPeriod={revealedPeriod} onAddYear={() => setPeriodDialog('year')} onAddMonth={() => setPeriodDialog('month')}
       onAddCard={() => setCardDialog({})} onAddForYear={(assignedYear) => setCardDialog({ assignedYear })} onEditCard={(event) => setCardDialog({ event })}
       onAddForMonth={(assignedMonth) => setCardDialog({ assignedMonth })}
       onGrowthGrouping={(grouping) => update((current) => grouping === current.settings.grouping ? current : { ...current, settings: { ...current.settings, grouping } })}
@@ -169,8 +183,9 @@ export function EditorPage({ project, preview, onNotice }: { project: TimelinePr
     </aside>}
     {confirm && <Confirm title={t(confirm.type === 'category' ? 'Delete category' : 'Delete milestone')}
       detail={t(confirm.type === 'category' ? 'Milestones in this category will become uncategorized.' : 'Remove this milestone from the timeline?')} onClose={() => setConfirm(null)} onConfirm={remove} />}
-    {addingYear && <Suspense fallback={<div className="toast" role="status">{t('Preparing…')}</div>}>
-      <AddYearDialog settings={project.settings} onClose={() => setAddingYear(false)} onSave={addYear} />
+    {periodDialog && <Suspense fallback={<div className="toast" role="status">{t('Preparing…')}</div>}>
+      {periodDialog === 'year' ? <AddYearDialog settings={project.settings} onClose={() => setPeriodDialog(null)} onSave={addYear} />
+        : <AddMonthDialog settings={project.settings} onClose={() => setPeriodDialog(null)} onSave={addMonth} />}
     </Suspense>}
     {cardDialog && <Suspense fallback={<div className="toast" role="status">{t('Preparing…')}</div>}>
       <MilestoneCardDialog project={project} event={cardDialog.event} date={cardDialog.date} assignedYear={cardDialog.assignedYear} assignedMonth={cardDialog.assignedMonth}

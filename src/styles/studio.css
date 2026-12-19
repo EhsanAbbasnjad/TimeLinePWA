@@ -170,6 +170,10 @@ svg { flex-shrink: 0; }
 .growth-grouping .button { min-height: 28px; padding-inline: 8px; font-size: 11.5px; }
 .growth-view-bar .select-wrap { max-width: 180px; }
 .growth-view-bar .select-wrap .input { min-height: 32px; }
+.growth-month-actions { display: flex; flex: 1; justify-content: end; align-items: center; gap: 6px; min-width: 0; }
+.canvas-add-month { flex: 0 0 auto; min-height: 32px; padding-inline: 8px; font-size: 11.5px; }
+.canvas-period-bar { padding-block: 4px; overflow-x: initial; }
+.canvas-period-list { display: flex; align-items: center; flex: 1; min-width: 0; gap: 6px; overflow-x: auto; padding: 2px; }
 .canvas-fullscreen { flex: 0 0 auto; font-size: 11.5px; }
 .canvas-fullscreen svg { width: 14px; }
 .canvas-viewport { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; background-image: radial-gradient(circle at center, var(--grid-dot) .9px, transparent 1px); background-size: 18px 18px; }

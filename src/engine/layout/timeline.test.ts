@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { demoProject, growthDemoProject, localizeLegacyDemo, newProject } from '../../features/projects/defaults'
 import { projectSchema, templates } from '../../types/timeline'
-import { dateParts, editableDate, formatEventDate, fromPersianDate, parseEditableDate, parseYear, yearBounds } from '../../utils/dates'
+import { dateParts, editableDate, formatEventDate, fromPersianDate, monthBounds, parseEditableDate, parseYear, yearBounds } from '../../utils/dates'
 import { calculateTimeline } from './timeline'
 import { wrapText } from './metrics'
 
@@ -112,6 +112,13 @@ describe('timeline layout', () => {
       { start: '2024-02-01', end: '2024-02-29' },
       { start: '2024-03-01', end: '2024-03-07' },
     ])
+  })
+
+  it('calculates complete month bounds at leap days and calendar year changes', () => {
+    expect(monthBounds(1403, 12, 'persian')).toEqual({ start: '2025-02-19', end: '2025-03-20' })
+    expect(monthBounds(1404, 1, 'persian')).toEqual({ start: '2025-03-21', end: '2025-04-20' })
+    expect(monthBounds(2025, 1, 'gregorian')).toEqual({ start: '2025-01-01', end: '2025-01-31' })
+    expect(monthBounds(9999, 12, 'gregorian')).toEqual({ start: '9999-12-01', end: '9999-12-31' })
   })
 
   it('reserves space above the serpentine node and wraps all paragraphs in the connected card', () => {

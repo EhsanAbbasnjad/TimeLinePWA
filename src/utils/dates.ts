@@ -55,6 +55,14 @@ export function monthStart(year: number, month: number, calendar: TimelineSettin
   return calendar === 'persian' ? fromPersianDate(year, month, 1) : `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-01`
 }
 
+export function monthBounds(year: number, month: number, calendar: TimelineSettings['calendar']): DateRange | undefined {
+  const start = monthStart(year, month, calendar)
+  if (!start) return undefined
+  const next = monthStart(month === 12 ? year + 1 : year, month === 12 ? 1 : month + 1, calendar)
+  const end = next ? new Date(utcDate(next).getTime() - dayMs).toISOString().slice(0, 10) : yearBounds(year, calendar)?.end
+  return end ? { start, end } : undefined
+}
+
 export function timelineMonths(settings: TimelineSettings) {
   const { start, end, calendar } = settings
   const [firstYear, firstMonth] = dateParts(start, calendar)
@@ -63,11 +71,8 @@ export function timelineMonths(settings: TimelineSettings) {
   for (let index = firstYear * 12 + firstMonth - 1; index <= lastYear * 12 + lastMonth - 1; index++) {
     const year = Math.floor(index / 12)
     const month = index % 12 + 1
-    const from = monthStart(year, month, calendar)
-    if (!from) continue
-    const next = monthStart(month === 12 ? year + 1 : year, month === 12 ? 1 : month + 1, calendar)
-    const to = next ? new Date(utcDate(next).getTime() - dayMs).toISOString().slice(0, 10) : end
-    months.set(index, { start: from < start ? start : from, end: to > end ? end : to })
+    const range = monthBounds(year, month, calendar)
+    if (range) months.set(index, { start: range.start < start ? start : range.start, end: range.end > end ? end : range.end })
   }
   return months
 }
