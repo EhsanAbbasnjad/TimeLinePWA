@@ -165,6 +165,11 @@ svg { flex-shrink: 0; }
 .canvas-year-chip { flex: 0 0 auto; min-height: 31px; }
 .canvas-year-chip svg { width: 13px; }
 .canvas-year-chip:focus-visible { background: var(--accent-soft); }
+.growth-view-bar { justify-content: space-between; gap: 8px; overflow-x: initial; }
+.growth-grouping { display: flex; flex: 0 0 auto; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface-soft); }
+.growth-grouping .button { min-height: 28px; padding-inline: 8px; font-size: 11.5px; }
+.growth-view-bar .select-wrap { max-width: 180px; }
+.growth-view-bar .select-wrap .input { min-height: 32px; }
 .canvas-fullscreen { flex: 0 0 auto; font-size: 11.5px; }
 .canvas-fullscreen svg { width: 14px; }
 .canvas-viewport { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; background-image: radial-gradient(circle at center, var(--grid-dot) .9px, transparent 1px); background-size: 18px 18px; }

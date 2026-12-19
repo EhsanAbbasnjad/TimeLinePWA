@@ -15,6 +15,7 @@ import { useLanguage } from '../locales/studio'
 import { useStudio } from '../store/studio'
 import type { AnnualDate, Selection, TimelineEvent, TimelineProject } from '../types/timeline'
 import { dateParts, yearBounds } from '../utils/dates'
+import type { DateRange } from '../utils/dates'
 
 type ItemType = 'category' | 'event'
 const MilestoneCardDialog = lazy(() => import('../features/events/MilestoneCardDialog'))
@@ -48,7 +49,7 @@ export function EditorPage({ project, preview, onNotice }: { project: TimelinePr
   const [cards, setCards] = useState(false)
   const [addingYear, setAddingYear] = useState(false)
   const [revealedYear, setRevealedYear] = useState<AnnualDate | null>(null)
-  const [cardDialog, setCardDialog] = useState<{ event?: TimelineEvent; date?: string; assignedYear?: AnnualDate } | null>(null)
+  const [cardDialog, setCardDialog] = useState<{ event?: TimelineEvent; date?: string; assignedYear?: AnnualDate; assignedMonth?: DateRange } | null>(null)
   const properties = useRef<HTMLElement>(null)
   const update = useStudio((state) => state.update)
   const event = selection?.type === 'event' ? project.events.find(({ id }) => id === selection.id) : undefined
@@ -77,7 +78,7 @@ export function EditorPage({ project, preview, onNotice }: { project: TimelinePr
     const editing = Boolean(cardDialog?.event)
     update((current) => ({ ...current, events: editing ? current.events.map((event) => event.id === item.id ? item : event) : [...current.events, item] }))
     select('event', item.id)
-    if (!cardDialog?.assignedYear) setCards(true)
+    if (!cardDialog?.assignedYear && !cardDialog?.assignedMonth) setCards(true)
     setCardDialog(null)
     onNotice(t(editing ? 'Milestone card updated' : 'Milestone card added'))
   }
@@ -89,7 +90,8 @@ export function EditorPage({ project, preview, onNotice }: { project: TimelinePr
       const start = range.start < settings.start ? range.start : settings.start
       const end = range.end > settings.end ? range.end : settings.end
       const [year] = dateParts(start, settings.calendar)
-      return { ...current, settings: { ...settings, year: Math.max(1, year), start, end, grouping: 'annual', yearCalendar: annual.calendar } }
+      const grouping = current.template === 'growth' && settings.grouping === 'monthly' ? 'monthly' : 'annual'
+      return { ...current, settings: { ...settings, year: Math.max(1, year), start, end, grouping, yearCalendar: annual.calendar } }
     })
     setAddingYear(false)
     setRevealedYear(annual)
@@ -144,6 +146,8 @@ export function EditorPage({ project, preview, onNotice }: { project: TimelinePr
     <Canvas project={project} layout={layout} selection={actualSelection} preview={preview} cards={cards && !preview} onToggleCards={() => setCards(!cards)}
       revealedYear={revealedYear} onAddYear={() => setAddingYear(true)}
       onAddCard={() => setCardDialog({})} onAddForYear={(assignedYear) => setCardDialog({ assignedYear })} onEditCard={(event) => setCardDialog({ event })}
+      onAddForMonth={(assignedMonth) => setCardDialog({ assignedMonth })}
+      onGrowthGrouping={(grouping) => update((current) => grouping === current.settings.grouping ? current : { ...current, settings: { ...current.settings, grouping } })}
       onDetailCardPlacement={(id, detailCardPlacement) => update((current) => ({ ...current,
         events: current.events.map((item) => item.id === id ? { ...item, detailCardPlacement } : item) }))}
       onSelect={(id) => select('event', id, true)} onTitle={() => show('general', true)} onNotice={onNotice} />
@@ -169,7 +173,7 @@ export function EditorPage({ project, preview, onNotice }: { project: TimelinePr
       <AddYearDialog settings={project.settings} onClose={() => setAddingYear(false)} onSave={addYear} />
     </Suspense>}
     {cardDialog && <Suspense fallback={<div className="toast" role="status">{t('Preparing…')}</div>}>
-      <MilestoneCardDialog project={project} event={cardDialog.event} date={cardDialog.date} assignedYear={cardDialog.assignedYear}
+      <MilestoneCardDialog project={project} event={cardDialog.event} date={cardDialog.date} assignedYear={cardDialog.assignedYear} assignedMonth={cardDialog.assignedMonth}
         onClose={() => setCardDialog(null)} onSave={saveCard} />
     </Suspense>}
   </div>

@@ -2,7 +2,8 @@ import type { Ref } from 'react'
 import { Plus } from 'lucide-react'
 import { iconPaint, StudioIcon } from '../../components/icons/StudioIcon'
 import type { AnnualDate, DetailCardPlacement, Language, TimelineProject } from '../../types/timeline'
-import { yearCalendar } from '../../utils/dates'
+import { numeral } from '../../utils/dates'
+import type { DateRange } from '../../utils/dates'
 import type { GrowthDetails } from '../layout/growth'
 import { approximateWidth } from '../layout/metrics'
 import type { LayoutNode, TimelineLayout } from '../layout/timeline'
@@ -17,12 +18,13 @@ interface Props {
   selected?: string
   onSelect?: (node: LayoutNode) => void
   onAddForYear?: (annual: AnnualDate) => void
+  onAddForMonth?: (month: DateRange) => void
   onDetailCardPlacement?: (id: string, placement: DetailCardPlacement) => void
   onTitle?: () => void
   svgRef?: Ref<SVGSVGElement>
 }
 
-export function GrowthSvg({ project, layout, details, fontFamily, language, selected, onSelect, onAddForYear, onDetailCardPlacement, onTitle, svgRef }: Props) {
+export function GrowthSvg({ project, layout, details, fontFamily, language, selected, onSelect, onAddForYear, onAddForMonth, onDetailCardPlacement, onTitle, svgRef }: Props) {
   const { appearance: a, settings } = project
   const { width, height, header } = layout
   const { inset, sections, pills, fontSize, detailSize, iconSize } = details
@@ -32,15 +34,13 @@ export function GrowthSvg({ project, layout, details, fontFamily, language, sele
   const titleEnd = header.y + header.titles.length * (header.titleSize + 5)
   const heading = settings.title || project.name
   const addLabel = language === 'fa' ? 'افزودن کارت' : 'Add card'
-  const calendar = yearCalendar(settings)
-  const lastSupportedYear = calendar === 'persian' ? 9377 : 9999
   const addWidth = 115
-  const addX = (year: string) => {
-    const gap = approximateWidth(year, fontSize + 2) + 13
+  const addX = (label: string, size: number) => {
+    const gap = approximateWidth(label, size) + 13
     return rtl ? start - gap - addWidth : start + gap
   }
   return <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`}
-    className="timeline-svg growth-svg" aria-label={heading} role={onSelect || onAddForYear ? 'group' : 'img'} direction={settings.direction}
+    className="timeline-svg growth-svg" aria-label={heading} role={onSelect || onAddForYear || onAddForMonth ? 'group' : 'img'} direction={settings.direction}
     fontFamily={fontFamily} fill={a.text}>
     {!a.transparent && <rect width={width} height={height} fill={a.background} rx={a.cornerRadius} />}
     <rect x="14" y="14" width={width - 28} height={height - 28} rx={Math.max(14, a.cornerRadius)} fill="none" stroke={a.text} strokeOpacity=".15" />
@@ -53,13 +53,20 @@ export function GrowthSvg({ project, layout, details, fontFamily, language, sele
         y={(header.titles.length ? titleEnd - header.titleSize * .2 : inset + detailSize) + index * (detailSize + 8)}
         fontSize={detailSize + 1} opacity=".72">{subtitle}</text>)}
     </g>}
-    {sections.map(({ year, yearNumber, range, baseline, bottom, entries }) => <g key={yearNumber}>
-      <text x={start} y={baseline} fontWeight="750" fontSize={fontSize + 2}>{year}</text>
-      <text x={finish} y={baseline} fontWeight="520" textAnchor="end" fontSize={detailSize} opacity=".72">{range}</text>
-      {onAddForYear && yearNumber >= 1 && yearNumber <= lastSupportedYear && <foreignObject data-editor-only="true" x={addX(year)} y={baseline - 26} width={addWidth} height="38">
-        <button type="button" className="growth-year-add" data-add-card-year={yearNumber} dir={language === 'fa' ? 'rtl' : 'ltr'} style={{ color: a.text }}
-          aria-label={language === 'fa' ? `${addLabel} برای سال ${year}` : `${addLabel} for ${year}`}
-          onClick={() => onAddForYear({ year: yearNumber, calendar })}>
+    {sections.map(({ id, label, subtitle, annual, month, baseline, bottom, entries }) => {
+      const monthAdd = month && onAddForMonth ? () => onAddForMonth(month) : undefined
+      const yearAdd = onAddForYear && annual && annual.year >= 1 && annual.year <= (annual.calendar === 'persian' ? 9377 : 9999)
+        ? () => onAddForYear(annual) : undefined
+      const add = monthAdd ?? yearAdd
+      const headingSize = month ? Math.min(fontSize + 2, 24) : fontSize + 2
+      const periodName = annual ? numeral(annual.year, language) : label
+      return <g key={id} data-timeline-month={month?.start}>
+      <text x={start} y={baseline} fontWeight="750" fontSize={headingSize}>{label}</text>
+      {subtitle && <text x={finish} y={baseline} fontWeight="520" textAnchor="end" fontSize={detailSize} opacity=".72">{subtitle}</text>}
+      {add && <foreignObject data-editor-only="true" x={addX(label, headingSize)} y={baseline - 26} width={addWidth} height="38">
+        <button type="button" className="growth-year-add" data-add-card-year={annual?.year} dir={language === 'fa' ? 'rtl' : 'ltr'} style={{ color: a.text }}
+          aria-label={language === 'fa' ? `${addLabel} برای ${annual ? 'سال ' : ''}${periodName}` : `${addLabel} for ${periodName}`}
+          onClick={add}>
           <Plus size={16} aria-hidden="true" />{addLabel}
         </button>
       </foreignObject>}
@@ -88,7 +95,7 @@ export function GrowthSvg({ project, layout, details, fontFamily, language, sele
         </g>
       })}
       <path d={`M ${inset} ${bottom} H ${width - inset}`} fill="none" stroke={a.text} strokeOpacity=".12" />
-    </g>)}
+    </g>})}
     {!sections.length && <text x={width / 2} y={height * .53} textAnchor="middle" fontSize={fontSize} opacity=".68">
       {language === 'fa' ? 'نقطه عطفی در این بازه وجود ندارد' : 'No milestones in this date range'}</text>}
     {pills.map((pill) => <g key={pill.id} aria-label={pill.name}>

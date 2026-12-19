@@ -48,6 +48,30 @@ export function yearBounds(year: number, calendar: TimelineSettings['calendar'])
   return { start: `${prefix}-01-01`, end: `${prefix}-12-31` }
 }
 
+export interface DateRange { start: string; end: string }
+
+export function monthStart(year: number, month: number, calendar: TimelineSettings['calendar']) {
+  if (month < 1 || month > 12 || year < 1 || year > (calendar === 'persian' ? 9377 : 9999)) return
+  return calendar === 'persian' ? fromPersianDate(year, month, 1) : `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-01`
+}
+
+export function timelineMonths(settings: TimelineSettings) {
+  const { start, end, calendar } = settings
+  const [firstYear, firstMonth] = dateParts(start, calendar)
+  const [lastYear, lastMonth] = dateParts(end, calendar)
+  const months = new Map<number, DateRange>()
+  for (let index = firstYear * 12 + firstMonth - 1; index <= lastYear * 12 + lastMonth - 1; index++) {
+    const year = Math.floor(index / 12)
+    const month = index % 12 + 1
+    const from = monthStart(year, month, calendar)
+    if (!from) continue
+    const next = monthStart(month === 12 ? year + 1 : year, month === 12 ? 1 : month + 1, calendar)
+    const to = next ? new Date(utcDate(next).getTime() - dayMs).toISOString().slice(0, 10) : end
+    months.set(index, { start: from < start ? start : from, end: to > end ? end : to })
+  }
+  return months
+}
+
 export function parseYear(value: string, calendar: TimelineSettings['calendar']) {
   const normalized = englishDigits(value.trim())
   if (!/^\d{1,4}$/.test(normalized)) return undefined
@@ -97,6 +121,11 @@ export function formatDate(value: string, settings: TimelineSettings, language: 
     formatters.set(key, formatter)
   }
   return formatter.format(utcDate(value))
+}
+
+export function formatTimelineMonth(value: string, settings: TimelineSettings, language: Language) {
+  const [year] = dateParts(value, settings.calendar)
+  return `${formatDate(value, settings, language, { month: 'long' })} ${numeral(year, language)}`
 }
 
 export function formatEventDate(event: TimelineEvent, settings: TimelineSettings, language: Language, options?: Intl.DateTimeFormatOptions) {

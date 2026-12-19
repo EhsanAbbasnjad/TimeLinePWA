@@ -74,6 +74,8 @@ const fa: Record<string, string> = {
   'Description card text color': 'رنگ متن کادر', 'Description card font size': 'اندازهٔ فونت کادر', 'Reset description card font size': 'بازنشانی اندازهٔ فونت کادر',
   'Icon topics': 'دسته‌بندی نمادها', 'All icons': 'همهٔ نمادها', 'Uploaded icon': 'نماد بارگذاری‌شده',
   'Reset icon color': 'بازنشانی رنگ نماد', 'Uploaded icon tint': 'با انتخاب رنگ، نماد بارگذاری‌شده تک‌رنگ می‌شود.',
+  'Year by year': 'سال‌به‌سال', 'Month by month': 'ماه‌به‌ماه', 'Go to month': 'رفتن به ماه',
+  'Milestone month': 'ماه نقطه عطف', 'Date must be within the selected month.': 'تاریخ شروع باید در بازهٔ ماه انتخاب‌شده باشد.',
 }
 
 export const LanguageContext = createContext<Language>('fa')

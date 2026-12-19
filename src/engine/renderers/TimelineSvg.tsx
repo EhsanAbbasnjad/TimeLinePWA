@@ -2,6 +2,7 @@ import { useId, useMemo } from 'react'
 import type { Ref } from 'react'
 import { iconPaint, StudioIcon } from '../../components/icons/StudioIcon'
 import type { AnnualDate, DetailCardPlacement, Language, TimelineProject } from '../../types/timeline'
+import type { DateRange } from '../../utils/dates'
 import { calculateTimeline } from '../layout/timeline'
 import type { LayoutNode, TimelineLayout } from '../layout/timeline'
 import { GrowthSvg } from './GrowthSvg'
@@ -20,6 +21,7 @@ interface Props {
   selected?: string
   onSelect?: (node: LayoutNode) => void
   onAddForYear?: (annual: AnnualDate) => void
+  onAddForMonth?: (month: DateRange) => void
   onDetailCardPlacement?: (id: string, placement: DetailCardPlacement) => void
   onTitle?: () => void
   svgRef?: Ref<SVGSVGElement>
@@ -27,7 +29,7 @@ interface Props {
   calculatedLayout?: TimelineLayout
 }
 
-export function TimelineSvg({ project, language, selected, onSelect, onAddForYear, onDetailCardPlacement, onTitle, svgRef, thumbnail, calculatedLayout }: Props) {
+export function TimelineSvg({ project, language, selected, onSelect, onAddForYear, onAddForMonth, onDetailCardPlacement, onTitle, svgRef, thumbnail, calculatedLayout }: Props) {
   const generated = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const id = `timeline-${generated}`
   const layout = useMemo(() => calculatedLayout ?? calculateTimeline(project, language), [calculatedLayout, project, language])
@@ -46,7 +48,8 @@ export function TimelineSvg({ project, language, selected, onSelect, onAddForYea
   }
 
   if (layout.growth) return <GrowthSvg project={project} layout={layout} details={layout.growth} fontFamily={timelineFont(project)}
-    language={language} selected={selected} onSelect={onSelect} onAddForYear={onAddForYear} onDetailCardPlacement={onDetailCardPlacement} onTitle={onTitle} svgRef={svgRef} />
+    language={language} selected={selected} onSelect={onSelect} onAddForYear={onAddForYear} onAddForMonth={onAddForMonth}
+    onDetailCardPlacement={onDetailCardPlacement} onTitle={onTitle} svgRef={svgRef} />
 
   return <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" width={layout.width} height={layout.height}
     viewBox={`0 0 ${layout.width} ${layout.height}`} aria-label={settings.title || project.name} role={onSelect ? 'group' : 'img'}

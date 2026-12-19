@@ -6,8 +6,9 @@ import { TimelineSvg } from '../../engine/renderers/TimelineSvg'
 import { MilestoneCards } from '../../features/events/MilestoneCards'
 import { useLanguage } from '../../locales/studio'
 import type { AnnualDate, DetailCardPlacement, Selection, TimelineEvent, TimelineProject } from '../../types/timeline'
-import { numeral, timelineYearSpan, yearCalendar } from '../../utils/dates'
-import { Button, IconButton } from '../ui/controls'
+import { numeral, timelineYearSpan, yearBounds, yearCalendar } from '../../utils/dates'
+import type { DateRange } from '../../utils/dates'
+import { Button, IconButton, SelectField } from '../ui/controls'
 
 interface Props {
   project: TimelineProject
@@ -20,6 +21,8 @@ interface Props {
   onAddYear: () => void
   revealedYear: AnnualDate | null
   onAddForYear: (annual: AnnualDate) => void
+  onAddForMonth: (month: DateRange) => void
+  onGrowthGrouping: (grouping: 'annual' | 'monthly') => void
   onEditCard: (event: TimelineEvent) => void
   onDetailCardPlacement: (id: string, placement: DetailCardPlacement) => void
   onSelect: (id: string) => void
@@ -27,7 +30,7 @@ interface Props {
   onNotice: (text: string) => void
 }
 
-export function Canvas({ project, layout, selection, preview, cards, onToggleCards, onAddCard, onAddYear, revealedYear, onAddForYear, onEditCard, onDetailCardPlacement, onSelect, onTitle, onNotice }: Props) {
+export function Canvas({ project, layout, selection, preview, cards, onToggleCards, onAddCard, onAddYear, revealedYear, onAddForYear, onAddForMonth, onGrowthGrouping, onEditCard, onDetailCardPlacement, onSelect, onTitle, onNotice }: Props) {
   const { language, t } = useLanguage()
   const pane = useRef<HTMLElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
@@ -39,19 +42,23 @@ export function Canvas({ project, layout, selection, preview, cards, onToggleCar
   const [moving, setMoving] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
   const annualCalendar = yearCalendar(project.settings)
+  const monthly = Boolean(layout.growth && project.settings.grouping === 'monthly')
   const yearControls = !preview && !cards && !layout.growth && project.settings.grouping === 'annual'
   const { first, last } = timelineYearSpan(project.settings, annualCalendar)
   const firstYear = Math.max(1, first)
   const lastYear = Math.min(annualCalendar === 'persian' ? 9377 : 9999, last)
+  const revealedRange = monthly && revealedYear ? yearBounds(revealedYear.year, revealedYear.calendar) : undefined
+  const revealMonth = revealedRange && layout.growth?.sections.find(({ month }) => month && month.end >= revealedRange.start && month.start <= revealedRange.end)?.month?.start
   useEffect(() => {
     if (!revealedYear) return
     const frame = requestAnimationFrame(() => {
-      const target = pane.current?.querySelector<HTMLButtonElement>(`[data-add-card-year="${revealedYear.year}"]`)
+      const selector = revealMonth ? `[data-timeline-month="${revealMonth}"] button` : `[data-add-card-year="${revealedYear.year}"]`
+      const target = pane.current?.querySelector<HTMLButtonElement>(selector)
       target?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       target?.focus({ preventScroll: true })
     })
     return () => cancelAnimationFrame(frame)
-  }, [revealedYear])
+  }, [revealedYear, revealMonth])
   useEffect(() => {
     const element = viewport.current
     if (!element) return
@@ -78,8 +85,9 @@ export function Canvas({ project, layout, selection, preview, cards, onToggleCar
   }, [project.id])
 
   const padding = dimensions.width > 600 ? 33 : dimensions.width > 400 ? 23 : 12
-  const fit = dimensions.width ? Math.max(.02, Math.min(1, (dimensions.width - padding * 2) / layout.width, (dimensions.height - padding * 2) / layout.height)) : .65
-  const scale = zoom ?? fit
+  const widthFit = dimensions.width ? Math.max(.02, Math.min(1, (dimensions.width - padding * 2) / layout.width)) : .65
+  const fit = dimensions.height ? Math.max(.02, Math.min(widthFit, (dimensions.height - padding * 2) / layout.height)) : widthFit
+  const scale = zoom ?? (monthly ? widthFit : fit)
   const stageWidth = Math.max(dimensions.width, layout.width * scale + padding * 2)
   const stageHeight = Math.max(dimensions.height, layout.height * scale + padding * 2)
   const begin = (event: PointerEvent<HTMLDivElement>) => {
@@ -97,7 +105,17 @@ export function Canvas({ project, layout, selection, preview, cards, onToggleCar
   }
   const end = () => { drag.current = null; setMoving(false) }
   const changeZoom = (direction: 1 | -1) => setZoom(Math.max(.04, Math.min(4, Math.round((scale + direction * .15) * 100) / 100)))
-  const fitView = () => { setZoom(null); viewport.current?.scrollTo(0, 0) }
+  const fitView = () => { setZoom(monthly ? fit : null); viewport.current?.scrollTo(0, 0) }
+  const setGrouping = (grouping: 'annual' | 'monthly') => {
+    setZoom(null)
+    viewport.current?.scrollTo(0, 0)
+    onGrowthGrouping(grouping)
+  }
+  const goToMonth = (start: string) => {
+    const element = viewport.current
+    const month = element?.querySelector(`[data-timeline-month="${start}"]`)
+    if (element && month) element.scrollTop += month.getBoundingClientRect().top - element.getBoundingClientRect().top - 16
+  }
   const toggleFullscreen = async () => {
     try {
       if (document.fullscreenElement === pane.current) await document.exitFullscreen()
@@ -117,6 +135,16 @@ export function Canvas({ project, layout, selection, preview, cards, onToggleCar
         <IconButton icon={fullscreen ? Shrink : Maximize} className="canvas-fullscreen" label={t(fullscreen ? 'Exit fullscreen' : 'Fullscreen')} onClick={toggleFullscreen} />
       </div>
     </header>
+    {!cards && !preview && layout.growth && <div className="canvas-year-bar growth-view-bar">
+      <div className="growth-grouping" role="group" aria-label={t('Grouping')}>
+        <Button variant="quiet" aria-pressed={!monthly} onClick={() => setGrouping('annual')}>{t('Year by year')}</Button>
+        <Button variant="quiet" aria-pressed={monthly} onClick={() => setGrouping('monthly')}>{t('Month by month')}</Button>
+      </div>
+      {monthly && <SelectField aria-label={t('Go to month')} value="" onChange={(event) => goToMonth(event.target.value)}>
+        <option value="" disabled>{t('Go to month')}</option>
+        {layout.growth.sections.map(({ id, month, label }) => month && <option key={id} value={month.start}>{label}</option>)}
+      </SelectField>}
+    </div>}
     {yearControls && <div className="canvas-year-bar" role="group" aria-label={t('Annual range')}>
       {Array.from({ length: Math.max(0, lastYear - firstYear + 1) }, (_, index) => {
         const year = firstYear + index
@@ -132,6 +160,7 @@ export function Canvas({ project, layout, selection, preview, cards, onToggleCar
         <div className="canvas-paper" ref={paper} style={{ width: layout.width * scale, height: layout.height * scale }}>
           <TimelineSvg project={project} language={language} calculatedLayout={layout} selected={!preview && selection?.type === 'event' ? selection.id : undefined}
             onSelect={preview || hand ? undefined : (node) => onSelect(node.event.id)} onAddForYear={preview || hand ? undefined : onAddForYear}
+            onAddForMonth={preview || hand ? undefined : onAddForMonth}
             onDetailCardPlacement={preview || hand ? undefined : onDetailCardPlacement}
             onTitle={preview || hand ? undefined : onTitle} />
         </div>

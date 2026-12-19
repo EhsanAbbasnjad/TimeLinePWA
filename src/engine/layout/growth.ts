@@ -1,15 +1,17 @@
 import type { Language, TimelineEvent, TimelineProject } from '../../types/timeline'
-import { dateParts, formatEventDate, numeral, yearCalendar } from '../../utils/dates'
+import { formatEventDate, yearCalendar } from '../../utils/dates'
 import { approximateWidth, colorAt, wrapText } from './metrics'
 import { detailCardContent, detailCardFontSize, layoutPlacedDetailCards, sideDetailCard } from './detailCard'
 import type { LayoutNode, TimelineLayout } from './timeline'
+import { growthPeriods } from './growthPeriods'
+import type { GrowthPeriod } from './growthPeriods'
 
 interface GrowthEntry { node: LayoutNode; height: number }
-interface GrowthYear { year: string; yearNumber: number; range: string; baseline: number; bottom: number; entries: GrowthEntry[] }
+interface GrowthSection extends GrowthPeriod { baseline: number; bottom: number; entries: GrowthEntry[] }
 interface LegendPill { id: string; name: string; label: string; color: string; x: number; y: number; width: number }
 
 export interface GrowthDetails {
-  sections: GrowthYear[]
+  sections: GrowthSection[]
   pills: LegendPill[]
   inset: number
   fontSize: number
@@ -35,36 +37,18 @@ export function calculateGrowth(project: TimelineProject, events: TimelineEvent[
   const categoryById = new Map(project.categories.map((category) => [category.id, category]))
   const calendar = yearCalendar(settings)
   const dateOptions: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: settings.calendar === calendar ? undefined : 'numeric' }
-  const byYear = new Map<number, { event: TimelineEvent; quarter: number }[]>()
-  if (settings.grouping === 'annual') {
-    const [first] = dateParts(settings.start, calendar)
-    const [last] = dateParts(settings.end, calendar)
-    for (let year = first; year <= last; year++) byYear.set(year, [])
-  }
-  for (const event of events) {
-    const anchor = event.annual && event.start < settings.start ? settings.start : event.start
-    const [year, month] = dateParts(anchor, calendar)
-    const items = byYear.get(year) ?? []
-    items.push({ event, quarter: Math.ceil(month / 3) })
-    byYear.set(year, items)
-  }
   const properties = header.titles.length || header.subtitles.length
   let cursor = inset + (properties ? header.titles.length * (titleSize + 5) + header.subtitles.length * (detailSize + 8) + 32 : 4)
   let index = 0
   const nodes: LayoutNode[] = []
-  const sections: GrowthYear[] = []
+  const sections: GrowthSection[] = []
   const innerWidth = width - inset * 2
   const dateWidth = Math.min(175, innerWidth * .30)
   const labelWidth = innerWidth - iconSize - dateWidth - 35
-  const quarterName = (value: number) => language === 'fa' ? `فصل ${numeral(value, settings.numerals)}` : `Q${numeral(value, settings.numerals)}`
-  const annualLabel = language === 'fa' ? (calendar === 'persian' ? 'سال شمسی' : 'سال میلادی') : (calendar === 'persian' ? 'Solar Hijri year' : 'Gregorian year')
-  for (const [year, items] of [...byYear.entries()].sort(([a], [b]) => a - b)) {
-    const quarters = items.filter(({ event }) => !event.annual).map(({ quarter }) => quarter)
-    const quarterStart = Math.min(...quarters)
-    const quarterEnd = Math.max(...quarters)
+  for (const { events: items, ...period } of growthPeriods(settings, events, language)) {
     const baseline = cursor + 14
     cursor += 54
-    const entries = items.map(({ event }): GrowthEntry => {
+    const entries = items.map((event): GrowthEntry => {
       const category = event.categoryId ? categoryById.get(event.categoryId) : undefined
       const categoryColor = a.colorMode === 'category' ? category?.color : undefined
       const gradientColor = a.colorMode === 'gradient' ? colorAt(a.gradient, index / Math.max(1, events.length - 1)) : undefined
@@ -91,10 +75,7 @@ export function calculateGrowth(project: TimelineProject, events: TimelineEvent[
       return { node, height }
     })
     if (!entries.length) cursor += detailSize + 4
-    const range = settings.grouping === 'annual' || !quarters.length ? annualLabel
-      : quarterStart === quarterEnd ? quarterName(quarterStart) : `${quarterName(quarterStart)} ${language === 'fa' ? 'تا' : '–'} ${quarterName(quarterEnd)}`
-    sections.push({ year: numeral(year, language), yearNumber: year, range,
-      baseline, bottom: cursor - 2, entries })
+    sections.push({ ...period, baseline, bottom: cursor - 2, entries })
     cursor += Math.max(24, a.rowGap / 5)
   }
   if (!sections.length) cursor += 135

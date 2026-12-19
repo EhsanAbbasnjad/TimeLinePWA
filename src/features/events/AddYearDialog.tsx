@@ -18,7 +18,7 @@ export function AddYearDialog({ settings, onClose, onSave }: { settings: Timelin
     const year = parseYear(value, calendar)
     if (!year) { setError(t('Enter a valid year.')); return }
     const { first, last } = timelineYearSpan(settings, calendar)
-    if (settings.grouping === 'annual' && calendar === yearCalendar(settings) && year >= first && year <= last) {
+    if (calendar === yearCalendar(settings) && year >= first && year <= last) {
       setError(t('Year already exists'))
       return
     }

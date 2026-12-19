@@ -62,7 +62,7 @@ describe('timeline layout', () => {
   it('groups growth milestones by year and grows enough for long card descriptions', () => {
     const project = growthDemoProject()
     const layout = calculateTimeline(project, 'fa')
-    expect(layout.growth?.sections.map(({ year, entries }) => [year, entries.length])).toEqual([['۲۰۲۳', 4], ['۲۰۲۴', 3]])
+    expect(layout.growth?.sections.map(({ label, entries }) => [label, entries.length])).toEqual([['۲۰۲۳', 4], ['۲۰۲۴', 3]])
     expect(layout.growth?.pills).toHaveLength(4)
     expect(layout.nodes[0].x).toBeGreaterThan(layout.width / 2)
     const reversed = calculateTimeline({ ...project, settings: { ...project.settings, direction: 'ltr' } }, 'fa')
@@ -77,7 +77,7 @@ describe('timeline layout', () => {
     const project = growthDemoProject()
     project.events = [project.events[0]]
     const layout = calculateTimeline(project, 'fa')
-    expect(layout.growth?.sections.map(({ year, entries }) => [year, entries.length])).toEqual([['۲۰۲۳', 1], ['۲۰۲۴', 0]])
+    expect(layout.growth?.sections.map(({ label, entries }) => [label, entries.length])).toEqual([['۲۰۲۳', 1], ['۲۰۲۴', 0]])
     expect(layout.nodes[0].date).toBe('۲۲ بهمن ۱۴۰۱')
   })
 
@@ -85,7 +85,33 @@ describe('timeline layout', () => {
     const project = growthDemoProject()
     project.settings.numerals = 'en'
     const sections = calculateTimeline(project, 'fa').growth?.sections
-    expect(sections?.map(({ year, yearNumber }) => [year, yearNumber])).toEqual([['۲۰۲۳', 2023], ['۲۰۲۴', 2024]])
+    expect(sections?.map(({ label, annual }) => [label, annual?.year])).toEqual([['۲۰۲۳', 2023], ['۲۰۲۴', 2024]])
+  })
+
+  it('creates Persian month sections across Nowruz and keeps year-only milestones separate', () => {
+    const project = growthDemoProject()
+    project.settings = { ...project.settings, grouping: 'monthly', start: '2024-03-19', end: '2024-05-22' }
+    project.events = [
+      { ...project.events[0], start: '2024-03-20' },
+      { ...project.events[1], start: '2024-01-01', annual: { year: 2024, calendar: 'gregorian' } },
+    ]
+    const sections = calculateTimeline(project, 'fa').growth!.sections
+    expect(sections.filter(({ month }) => month).map(({ label, entries }) => [label, entries.length])).toEqual([
+      ['اسفند ۱۴۰۲', 0], ['فروردین ۱۴۰۳', 1], ['اردیبهشت ۱۴۰۳', 0], ['خرداد ۱۴۰۳', 0],
+    ])
+    expect(sections.find(({ month }) => !month)?.entries[0].node.event.annual?.year).toBe(2024)
+    expect(sections.find(({ label }) => label === 'اسفند ۱۴۰۲')?.month).toEqual({ start: '2024-03-19', end: '2024-03-19' })
+    expect(sections.at(-1)?.month).toEqual({ start: '2024-05-21', end: '2024-05-22' })
+  })
+
+  it('uses the date calendar to group months, including the end of a Gregorian leap February', () => {
+    const project = growthDemoProject()
+    project.settings = { ...project.settings, calendar: 'gregorian', grouping: 'monthly', start: '2024-02-01', end: '2024-03-07' }
+    const sections = calculateTimeline(project, 'fa').growth!.sections
+    expect(sections.map(({ month }) => month)).toEqual([
+      { start: '2024-02-01', end: '2024-02-29' },
+      { start: '2024-03-01', end: '2024-03-07' },
+    ])
   })
 
   it('reserves space above the serpentine node and wraps all paragraphs in the connected card', () => {

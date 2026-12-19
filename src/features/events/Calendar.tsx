@@ -2,16 +2,11 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useLanguage } from '../../locales/studio'
 import type { TimelineProject } from '../../types/timeline'
-import { dateParts, formatDate, fromPersianDate, numeral, utcDate } from '../../utils/dates'
+import { dateParts, formatDate, monthStart, numeral, utcDate } from '../../utils/dates'
 import { Button, IconButton, Modal } from '../../components/ui/controls'
 
 const dayMs = 86_400_000
 const offset = (date: string, days: number) => new Date(utcDate(date).getTime() + days * dayMs).toISOString().slice(0, 10)
-
-function monthStart(year: number, month: number, persian: boolean) {
-  if (year < 1 || year > (persian ? 9377 : 9999)) return
-  return persian ? fromPersianDate(year, month, 1) : `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-01`
-}
 
 export function Calendar({ project, onClose, onSelect, onAdd }: { project: TimelineProject; onClose: () => void; onSelect: (id: string) => void; onAdd: (date: string) => void }) {
   const { t, language } = useLanguage()
@@ -20,14 +15,14 @@ export function Calendar({ project, onClose, onSelect, onAdd }: { project: Timel
   const [year, month] = dateParts(settings.start, settings.calendar)
   const [cursor, setCursor] = useState({ year, month })
   const [selected, setSelected] = useState(settings.start)
-  const first = monthStart(cursor.year, cursor.month, persian) ?? settings.start
+  const first = monthStart(cursor.year, cursor.month, settings.calendar) ?? settings.start
   const startOfWeek = persian ? 6 : 0
   const shift = (utcDate(first).getUTCDay() - startOfWeek + 7) % 7
   const dates = Array.from({ length: 42 }, (_, day) => offset(first, day - shift))
   const navigate = (direction: 1 | -1) => {
     const number = cursor.month + direction
     const next = { year: cursor.year + (number > 12 ? 1 : number < 1 ? -1 : 0), month: (number + 11) % 12 + 1 }
-    if (monthStart(next.year, next.month, persian)) setCursor(next)
+    if (monthStart(next.year, next.month, settings.calendar)) setCursor(next)
   }
   const datedEvents = project.events.filter((event) => !event.annual)
   const matches = datedEvents.filter((event) => event.start === selected)
